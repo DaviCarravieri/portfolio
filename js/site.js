@@ -83,7 +83,19 @@
         <p class="frente-desc">${esc(f.desc)}</p>
         <ul class="frente-areas">${f.areas.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
       </li>`).join('');
+    $('#frentesDica .frentes-pontos').innerHTML = t().atuacao.map(() => '<i></i>').join('');
+    marcarFrente();
   }
+  // pontinhos embaixo dos cards mostram qual está na tela
+  function marcarFrente() {
+    const caixa = $('#frentes'), cards = caixa.children, pontos = $('#frentesDica .frentes-pontos').children;
+    if (!cards.length) return;
+    const passo = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
+    const fim = caixa.scrollLeft >= caixa.scrollWidth - caixa.clientWidth - 4;
+    const atual = fim ? cards.length - 1 : Math.round(caixa.scrollLeft / Math.max(1, passo));
+    [...pontos].forEach((p, i) => p.classList.toggle('ativo', i === atual));
+  }
+  $('#frentes').addEventListener('scroll', () => requestAnimationFrame(marcarFrente), {passive: true});
 
   // ---------- mídia (fotos e vídeos dos projetos/experiências) ----------
   const ehVideo = m => m.tipo === 'video' || /\.(mp4|webm|mov)$/i.test(m.src);
@@ -97,6 +109,11 @@
   // ---------- projetos ----------
   const CAMPOS = ['contexto', 'desafio', 'processo', 'participacao', 'resultado'];
   const temEstudo = p => CAMPOS.some(c => tem(p[c])) || (p.midia || []).length > 1;
+  // experiências usam a mesma tela cheia, com campos próprios
+  const CAMPOS_EXP = ['atendimentos', 'publico', 'equipamentos', 'aprendizados'];
+  const temEstudoExp = ex => CAMPOS_EXP.some(c => tem(ex[c])) || (ex.midia || []).length > 1;
+  const ehExp = p => E.includes(p);
+  const buscarCaso = id => P.find(q => q.id === id) || E.find(q => q.id === id);
   function linksHTML(p) {
     const x = t(), l = p.links || {};
     return [l.demo && `<a class="botao botao-linha seta" href="${esc(l.demo)}" target="_blank" rel="noopener">${x.link_demo}</a>`,
@@ -149,7 +166,7 @@
   caso.tabIndex = -1;
   caso.hidden = true;
   document.body.append(caso);
-  let casoId = null, origem = null, comHistorico = false, fechando = false, rolagemPagina = 0;
+  let casoId = null, casoTema = null, origem = null, comHistorico = false, fechando = false, rolagemPagina = 0;
 
   const num = n => String(n).padStart(2, '0');
   function midiaCaso(m, fundo) {
@@ -157,31 +174,43 @@
     if (ehVideo(m)) return `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} muted loop playsinline autoplay preload="auto" ${fundo ? 'aria-hidden="true"' : `aria-label="${alt}"`}></video>`;
     return `<img src="${esc(m.src)}" alt="${fundo ? '' : alt}" decoding="async">`;
   }
-  function montarCaso(p) {
-    const x = t(), midias = p.midia || [], completos = P.filter(q => !q.pendente);
+  const nomeTema = (p, id) => tx(((p.temas || []).find(q => q.id === id) || {}).nome) || '';
+  // botões de tema: na página abrem a tela cheia já filtrada; na tela cheia trocam as fotos
+  const filtrosHTML = (p, ativo, naPagina) => `<div class="filtros" role="group" aria-label="${t().filtro_rotulo}">${
+    (naPagina ? [] : [{id: '', nome: {pt: t().filtro_todos, en: t().filtro_todos}}]).concat(p.temas).map(q => naPagina
+      ? `<button class="filtro" type="button" data-estudo="${esc(p.id)}" data-tema="${esc(q.id)}">${esc(tx(q.nome))}</button>`
+      : `<button class="filtro" type="button" data-filtro="${esc(q.id)}" aria-pressed="${(ativo || '') === q.id}">${esc(tx(q.nome))}</button>`).join('')}</div>`;
+  function montarCaso(p, tema) {
+    const x = t(), exp = ehExp(p), temas = p.temas || [];
+    const midias = (p.midia || []).filter(m => !tema || m.tema === tema);
+    const completos = exp ? E.filter(temEstudoExp) : P.filter(q => !q.pendente);
     const prox = completos[(completos.indexOf(p) + 1) % completos.length];
-    const campos = CAMPOS.filter(c => tem(p[c]));
+    const campos = tema ? [] : (exp ? CAMPOS_EXP : CAMPOS).filter(c => tem(p[c]));
+    const nome = q => tx(exp ? q.instituicao : q.nome);
+    const tags = (exp ? tx(p.tecnologias) : p.tecnologias) || [];
+    const meta = exp ? [tx(p.organizacao), tx(p.periodo)].filter(Boolean).join(' · ') : '';
     const passos = midias.map((m, i) => `
       <section class="caso-painel caso-passo${i % 2 ? ' invertido' : ''}">
         <figure class="caso-fig${m.inteira ? ' inteira' : ''}">${midiaCaso(m, false)}</figure>
         <div class="caso-texto">
-          <span class="caso-num" aria-hidden="true">${num(i + 1)} / ${num(midias.length)}</span>
+          <span class="caso-num" aria-hidden="true">${m.tema && temas.length ? esc(nomeTema(p, m.tema)) + ' · ' : ''}${num(i + 1)} / ${num(midias.length)}</span>
           <h3>${esc(tx(m.titulo) || tx(m.alt) || '')}</h3>
           ${tem(m.texto) ? `<p>${esc(tx(m.texto))}</p>` : ''}
         </div>
       </section>`).join('');
     caso.innerHTML = `
       <div class="caso-barra">
-        <span class="rotulo">${esc(tx(p.categoria))}</span>
+        <span class="rotulo">${esc(tx(exp ? p.papel : p.categoria))}</span>
         <button class="caso-fechar" type="button" aria-label="${x.estudo_fechar}"><span aria-hidden="true">×</span></button>
       </div>
       <div class="caso-palco"><div class="caso-trilha">
         <section class="caso-painel caso-abertura">
-          ${midias[0] ? `<div class="caso-fundo">${midiaCaso(midias[0], true)}</div>` : ''}
-          <h2 class="caso-titulo" id="casoTitulo">${esc(tx(p.nome))}</h2>
+          ${(p.midia || [])[0] ? `<div class="caso-fundo">${midiaCaso(p.midia[0], true)}</div>` : ''}
+          <h2 class="caso-titulo" id="casoTitulo">${esc(nome(p))}</h2>
           <div class="caso-intro">
-            ${tem(p.descricao) ? `<p>${esc(tx(p.descricao))}</p>` : ''}
-            ${(p.tecnologias || []).length ? `<ul class="etiquetas">${p.tecnologias.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+            ${meta ? `<p class="rotulo">${esc(meta)}</p>` : ''}
+            ${tem(exp ? p.atividades : p.descricao) ? `<p>${esc(tx(exp ? p.atividades : p.descricao))}</p>` : ''}
+            ${temas.length ? filtrosHTML(p, tema, false) : tags.length ? `<ul class="etiquetas">${tags.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
             ${linksHTML(p) ? `<div class="cartao-acoes">${linksHTML(p)}</div>` : ''}
             <p class="caso-dica" aria-hidden="true">${x.caso_rolar}</p>
           </div>
@@ -189,8 +218,9 @@
         ${campos.length ? `<section class="caso-painel caso-campos"><dl>${campos.map(c => `<div><dt class="rotulo">${x.rotulos[c]}</dt><dd>${esc(tx(p[c]))}</dd></div>`).join('')}</dl></section>` : ''}
         ${passos}
         <section class="caso-painel caso-fim">
-          ${prox && prox !== p ? `<p class="rotulo">${x.caso_proximo}</p><button class="caso-proximo" type="button" data-caso="${esc(prox.id)}">${esc(tx(prox.nome))} <span aria-hidden="true">→</span></button>` : ''}
-          <button class="botao botao-linha caso-voltar" type="button">${x.caso_voltar}</button>
+          ${temas.length ? `<p class="rotulo">${x.filtro_outro}</p>${filtrosHTML(p, tema, false)}` : ''}
+          ${prox && prox !== p ? `<p class="rotulo">${exp ? x.exp_proxima : x.caso_proximo}</p><button class="caso-proximo" type="button" data-caso="${esc(prox.id)}">${esc(nome(prox))} <span aria-hidden="true">→</span></button>` : ''}
+          <button class="botao botao-linha caso-voltar" type="button">${exp ? x.exp_voltar : x.caso_voltar}</button>
         </section>
       </div></div>
       <div class="caso-progresso" aria-hidden="true"><span></span></div>`;
@@ -238,20 +268,38 @@
     if (e.target.closest('.caso-fechar, .caso-voltar')) fecharCaso();
     const b = e.target.closest('[data-caso]');
     if (b) trocarCaso(b.dataset.caso);
+    const f = e.target.closest('[data-filtro]');
+    if (f) filtrarCaso(f.dataset.filtro || null);
   });
   addEventListener('resize', () => { if (casoId) medirCaso(); });
 
-  function abrirCaso(id, botao) {
-    const p = P.find(q => q.id === id);
+  const hashCaso = p => (ehExp(p) ? '#experiencia-' : '#projeto-') + p.id;
+  // mostra só as fotos de um tema e anda até a primeira delas
+  function filtrarCaso(tema) {
+    const p = buscarCaso(casoId);
+    if (!p) return;
+    casoTema = tema;
+    montarCaso(p, tema); caso.classList.add('ativo'); medirCaso();
+    const alvo = tema && caso.querySelector('.caso-passo');
+    caso.scrollTo({top: alvo ? alvo.offsetLeft : 0, behavior: reduzido ? 'auto' : 'smooth'});
+    caso.focus({preventScroll: true});
+  }
+  function abrirCaso(id, botao, tema) {
+    const p = buscarCaso(id);
     if (!p || casoId) return;
-    casoId = id; origem = botao; rolagemPagina = scrollY;
-    montarCaso(p);
+    casoId = id; casoTema = tema || null; origem = botao; rolagemPagina = scrollY;
+    montarCaso(p, casoTema);
     caso.hidden = false;
     caso.scrollTop = 0;
     document.documentElement.classList.add('caso-aberto');
     medirCaso();
-    const capa = botao && botao.closest('.cartao') && botao.closest('.cartao').querySelector('.capa');
-    const mostrar = () => { caso.classList.add('ativo'); caso.focus({preventScroll: true}); };
+    const caixa = botao && botao.closest('.cartao, .exp');
+    const capa = caixa && caixa.querySelector('.capa, .galeria figure');
+    const mostrar = () => {
+      caso.classList.add('ativo'); caso.focus({preventScroll: true});
+      const alvo = casoTema && caso.querySelector('.caso-passo');
+      if (alvo) caso.scrollTo({top: alvo.offsetLeft, behavior: reduzido ? 'auto' : 'smooth'});
+    };
     if (capa && !reduzido) {
       // zoom: uma cópia da capa sai do cartão e cresce até ocupar a tela inteira
       const r = capa.getBoundingClientRect(), raio = getComputedStyle(capa).borderRadius;
@@ -265,17 +313,17 @@
       ], {duration: 820, easing: 'cubic-bezier(.76, 0, .24, 1)', fill: 'forwards'});
       anim.finished.then(() => { mostrar(); setTimeout(() => clone.remove(), 650); });
     } else mostrar();
-    try { history.pushState({caso: id}, '', '#projeto-' + id); comHistorico = true; } catch (e) { comHistorico = false; }
+    try { history.pushState({caso: id}, '', hashCaso(p)); comHistorico = true; } catch (e) { comHistorico = false; }
   }
   function trocarCaso(id) {
-    const p = P.find(q => q.id === id);
+    const p = buscarCaso(id);
     if (!p) return;
     caso.classList.remove('ativo');
     setTimeout(() => {
-      casoId = id;
+      casoId = id; casoTema = null;
       montarCaso(p); caso.scrollTop = 0; medirCaso();
       caso.classList.add('ativo'); caso.focus({preventScroll: true});
-      try { history.replaceState({caso: id}, '', '#projeto-' + id); } catch (e) {}
+      try { history.replaceState({caso: id}, '', hashCaso(p)); } catch (e) {}
     }, reduzido ? 0 : 450);
   }
   function fecharCaso(doHistorico) {
@@ -288,13 +336,13 @@
       document.documentElement.style.scrollBehavior = 'auto';
       scrollTo(0, rolagemPagina);
       document.documentElement.style.scrollBehavior = '';
-      casoId = null; fechando = false;
+      casoId = null; casoTema = null; fechando = false;
       if (origem) origem.focus({preventScroll: true});
     }, reduzido ? 0 : 500);
     if (comHistorico && !doHistorico) { comHistorico = false; history.back(); }
   }
   addEventListener('popstate', () => { if (casoId) { comHistorico = false; fecharCaso(true); } });
-  $('#cartoes').addEventListener('click', e => { const b = e.target.closest('[data-estudo]'); if (b) abrirCaso(b.dataset.estudo, b); });
+  ['#cartoes', '#linhaTempo'].forEach(sel => $(sel).addEventListener('click', e => { const b = e.target.closest('[data-estudo]'); if (b) abrirCaso(b.dataset.estudo, b, b.dataset.tema); }));
 
   // ---------- experiências ----------
   function montarExperiencias() {
@@ -308,20 +356,35 @@
         ${tem(ex.papel) ? `<p class="exp-papel">${esc(tx(ex.papel))}</p>` : ''}
         ${tem(ex.atividades) ? `<p class="exp-texto">${esc(tx(ex.atividades))}</p>` : ''}
         ${tem(ex.aprendizados) ? `<p class="exp-texto"><span class="rotulo">${x.rotulos.aprendizados}</span><br>${esc(tx(ex.aprendizados))}</p>` : ''}
-        ${tags.length ? `<ul class="etiquetas">${tags.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-        ${(ex.midia || []).length ? galeria(ex.midia) : ''}
+        ${(ex.temas || []).length ? filtrosHTML(ex, null, true) : tags.length ? `<ul class="etiquetas">${tags.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+        ${temEstudoExp(ex) ? `<div class="cartao-acoes"><button class="botao botao-principal" type="button" data-estudo="${esc(ex.id)}">${x.exp_abrir}</button></div>` : ''}
+        ${(ex.midia || []).length ? galeria((ex.temas || []).length ? ex.temas.map(q => ex.midia.find(m => m.tema === q.id)).filter(Boolean) : ex.midia) : ''}
       </li>`;
     }).join('');
   }
 
   // ---------- cursos e certificados (lista discreta) ----------
+  const CERT_VISIVEIS = 3;
   function montarCertificados() {
-    const x = t(), C = window.CERTIFICADOS || [];
-    $('#certificados').innerHTML = C.length ? `<h3 class="rotulo">${x.cert_titulo}</h3><ul>${C.map(c => `
-      <li class="cert"><span class="cert-nome">${esc(c.nome)}</span>
+    const x = t(), C = (window.CERTIFICADOS || []).slice().sort((a, b) => (b.destaque ? 1 : 0) - (a.destaque ? 1 : 0));
+    const caixa = $('#certificados'), recolher = C.length > CERT_VISIVEIS;
+    caixa.classList.toggle('recolhido', recolher);
+    caixa.innerHTML = C.length ? `<h3 class="rotulo">${x.cert_titulo}</h3><ul>${C.map((c, i) => `
+      <li class="cert${i >= CERT_VISIVEIS ? ` cert-extra${i < CERT_VISIVEIS + 2 ? ` espiar-${i - CERT_VISIVEIS + 1}` : ''}` : ''}"${i >= CERT_VISIVEIS ? ' inert' : ''}><span class="cert-nome">${esc(c.nome)}</span>
         <span class="cert-info">${[c.instituicao, c.ano, c.horas && (c.horas + ' h')].filter(Boolean).map(esc).join(' · ')}</span>
-        ${c.imagem ? `<a class="cert-link" href="${esc(c.imagem)}" target="_blank" rel="noopener">${x.cert_ver} ↗</a>` : ''}</li>`).join('')}</ul>` : '';
+        ${c.imagem ? `<a class="cert-link" href="${esc(c.imagem)}" target="_blank" rel="noopener">${x.cert_ver} ↗</a>` : ''}</li>`).join('')}</ul>
+      ${recolher ? `<div class="cert-mais"><button class="botao botao-linha" type="button" aria-expanded="false">${x.cert_todos} (${C.length})</button></div>` : ''}` : '';
   }
+  $('#certificados').addEventListener('click', e => {
+    const b = e.target.closest('.cert-mais button');
+    if (!b) return;
+    const caixa = $('#certificados'), abrir = caixa.classList.contains('recolhido'), x = t();
+    caixa.classList.toggle('recolhido', !abrir);
+    caixa.querySelectorAll('.cert-extra').forEach(li => { li.inert = !abrir; });
+    b.setAttribute('aria-expanded', abrir);
+    b.textContent = abrir ? x.cert_menos : `${x.cert_todos} (${caixa.querySelectorAll('.cert').length})`;
+    if (!abrir) caixa.scrollIntoView({block: 'start', behavior: reduzido ? 'auto' : 'smooth'});
+  });
 
   // ---------- faixa em movimento ----------
   // sem fotos: as quatro frentes de atuação em texto; com fotos (window.FAIXAS): fileiras de imagens

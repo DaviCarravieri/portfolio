@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="retrato/web/rest.webp" type="image/webp">
-<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/site.css?v=20261126b">
 </head>
 <body>
 <a class="pular" href="#conteudo" data-t="pular">Pular para o conteúdo</a>
@@ -41,8 +41,8 @@
     <ul>
       <li><a href="#inicio" data-t="nav.inicio">Início</a></li>
       <li><a href="#atuacao" data-t="nav.atuacao">Atuação</a></li>
-      <li><a href="#projetos" data-t="nav.projetos">Projetos</a></li>
       <li><a href="#experiencias" data-t="nav.experiencias">Experiências</a></li>
+      <li><a href="#projetos" data-t="nav.projetos">Projetos</a></li>
       <li><a href="#sobre" data-t="nav.sobre">Sobre</a></li>
       <li><a href="#contato" data-t="nav.contato">Contato</a></li>
     </ul>
@@ -95,29 +95,30 @@
       <h2 class="titulo fade" id="atuacaoTitulo" data-t="atuacao_titulo"></h2>
       <p class="intro fade" data-delay=".1" data-t="atuacao_texto"></p>
     </div>
-    <ol class="frentes" id="frentes"></ol>
+    <ol class="frentes" id="frentes" tabindex="0" data-t-label="atuacao_rotulo"></ol>
+    <p class="frentes-dica" id="frentesDica"><span data-t="atuacao_dica"></span> <span class="dica-seta" aria-hidden="true">→</span><span class="frentes-pontos" aria-hidden="true"></span></p>
   </section>
 
-  <!-- 03. PROJETOS -->
-  <section class="projetos" id="projetos" aria-labelledby="projetosTitulo">
-    <div class="cabeca">
-      <p class="indice">(02)</p>
-      <h2 class="titulo gradiente fade" id="projetosTitulo" data-t="projetos_titulo"></h2>
-      <p class="intro fade" data-delay=".1" data-t="projetos_texto"></p>
-    </div>
-    <div class="cartoes" id="cartoes"></div>
-    <div class="outros" id="outros"></div>
-  </section>
-
-  <!-- 04. EXPERIÊNCIAS -->
+  <!-- 03. EXPERIÊNCIAS -->
   <section class="experiencias" id="experiencias" aria-labelledby="expTitulo">
     <div class="cabeca cabeca-lado">
-      <p class="indice">(03)</p>
+      <p class="indice">(02)</p>
       <h2 class="titulo gradiente fade" id="expTitulo" data-t="exp_titulo"></h2>
       <p class="intro fade" data-delay=".1" data-t="exp_texto"></p>
     </div>
     <ol class="linha-tempo" id="linhaTempo"></ol>
     <div class="certificados" id="certificados"></div>
+  </section>
+
+  <!-- 04. PROJETOS -->
+  <section class="projetos" id="projetos" aria-labelledby="projetosTitulo">
+    <div class="cabeca">
+      <p class="indice">(03)</p>
+      <h2 class="titulo gradiente fade" id="projetosTitulo" data-t="projetos_titulo"></h2>
+      <p class="intro fade" data-delay=".1" data-t="projetos_texto"></p>
+    </div>
+    <div class="cartoes" id="cartoes"></div>
+    <div class="outros" id="outros"></div>
   </section>
 
   <!-- 05. SOBRE -->
@@ -152,10 +153,10 @@
 </main>
 
 <!-- conteúdo (edite aqui) -->
-<script src="js/conteudo.js"></script>
+<script src="js/conteudo.js?v=20261126b"></script>
 <!-- imagens do retrato embutidas: só quando o site é aberto com dois cliques (file://) -->
 <script>if (location.protocol === 'file:') document.write('<script src="retrato/imagens.js"><\/script>');</script>
 <script src="js/retrato.js"></script>
-<script src="js/site.js"></script>
+<script src="js/site.js?v=20261126b"></script>
 </body>
 </html>
